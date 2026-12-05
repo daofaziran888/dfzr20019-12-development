@@ -28,7 +28,9 @@ class Store:
             )
 
     def connect(self):
-        return sqlite3.connect(self.path, timeout=10)
+        # isolation_level=None 让连接处于 autocommit 模式，每次 SELECT 不会
+        # 隐式开启事务，从而不会持有旧快照；写事务在 edit() 内显式 BEGIN。
+        return sqlite3.connect(self.path, timeout=10, isolation_level=None)
 
     @contextmanager
     def edit(self, module):
@@ -59,9 +61,25 @@ class Store:
         active = self.active.get()
         if active:
             db, current, records = active
-            return records if module == current else self.read(db, module)
+            return records if module == current else self.read_fresh(module)
         with closing(self.connect()) as db:
             return self.read(db, module)
+
+    def read_fresh(self, module):
+        """始终用独立自动提交连接读取：跨模块读取时不被任何活动写事务快照污染。"""
+        reader = self.connect()
+        try:
+            # 防御性结束可能残留的事务，确保本次 SELECT 读到最新已提交版本。
+            reader.rollback()
+            return self.read(reader, module)
+        finally:
+            reader.close()
+
+    def find_fresh(self, module, entry_id):
+        return next(
+            (row for row in self.read_fresh(module) if row["id"] == entry_id),
+            None,
+        )
 
     def find(self, module, entry_id):
         return next((row for row in self.rows(module) if row["id"] == entry_id), None)

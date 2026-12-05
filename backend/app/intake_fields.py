@@ -330,7 +330,7 @@ class FilterRuleInput(Intake):
 
 
 class CalibrationInput(Intake):
-    '校准记录由负责人核对校准方法与系数后，执行登记校准。'
+    '校准记录由计量员核对校准方法与系数后登记，必须再由合格检修复核员签认。'
     field_1: str = Field(
         alias='传感器编号',
         min_length=1,
@@ -361,6 +361,14 @@ class CalibrationInput(Intake):
     )
     field_8: str | None = Field(
         alias='备注说明',
+        default=None,
+    )
+    field_9: str | None = Field(
+        alias='登记人',
+        default=None,
+    )
+    field_10: str | None = Field(
+        alias='登记人角色',
         default=None,
     )
 
